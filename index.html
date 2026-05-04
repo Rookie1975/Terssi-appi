@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terssi.com – Nuottiavainjahti</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Georgia', serif;
+    background: linear-gradient(135deg, #1a1a3e 0%, #2d1b4e 50%, #1a1a3e 100%);
+    color: #f5f5dc;
+    cursor: none;
+  }
+  #game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+  }
+  #hud {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 24px;
+    z-index: 10;
+    pointer-events: none;
+    font-size: 22px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+  #hud .pill {
+    background: rgba(0,0,0,0.35);
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.15);
+    backdrop-filter: blur(6px);
+  }
+  #title {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 20;
+    transition: opacity 0.4s;
+  }
+  #title h1 {
+    font-size: clamp(40px, 7vw, 80px);
+    margin-bottom: 12px;
+    background: linear-gradient(45deg, #ffd700, #ff8c00, #ffd700);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    letter-spacing: 2px;
+  }
+  #title p {
+    font-size: clamp(16px, 2vw, 22px);
+    margin-bottom: 24px;
+    opacity: 0.85;
+  }
+  #title button {
+    font-family: inherit;
+    font-size: 22px;
+    padding: 14px 36px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(45deg, #ffd700, #ff8c00);
+    color: #1a1a3e;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(255, 140, 0, 0.4);
+    transition: transform 0.15s ease;
+  }
+  #title button:hover { transform: scale(1.06); }
+  #title.hidden { opacity: 0; pointer-events: none; }
+  .clef {
+    position: absolute;
+    font-size: 56px;
+    color: #ffd700;
+    text-shadow: 0 0 16px rgba(255, 215, 0, 0.7), 0 0 32px rgba(255, 140, 0, 0.4);
+    user-select: none;
+    pointer-events: none;
+    will-change: transform;
+    transition: transform 0.05s linear;
+  }
+  .pop {
+    position: absolute;
+    color: #ffd700;
+    font-size: 28px;
+    font-weight: bold;
+    pointer-events: none;
+    animation: pop 0.7s ease-out forwards;
+    text-shadow: 0 0 12px rgba(255, 215, 0, 0.9);
+  }
+  @keyframes pop {
+    0%   { transform: translate(-50%, -50%) scale(1);   opacity: 1; }
+    100% { transform: translate(-50%, -100%) scale(1.6); opacity: 0; }
+  }
+  #cursor {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    border: 2px solid #ffd700;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 12px rgba(255,215,0,0.6), inset 0 0 8px rgba(255,215,0,0.3);
+    z-index: 30;
+    transition: transform 0.05s ease-out;
+  }
+  #cursor::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 4px; height: 4px;
+    background: #ffd700;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .stars {
+    position: absolute; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, white, transparent),
+      radial-gradient(1px 1px at 80% 60%, white, transparent),
+      radial-gradient(1px 1px at 40% 80%, white, transparent),
+      radial-gradient(2px 2px at 60% 20%, rgba(255,255,255,0.6), transparent),
+      radial-gradient(1px 1px at 90% 40%, white, transparent),
+      radial-gradient(1px 1px at 10% 70%, rgba(255,255,255,0.7), transparent);
+    background-size: 200% 200%;
+    opacity: 0.6;
+    pointer-events: none;
+  }
+  #footer {
+    position: absolute;
+    bottom: 12px;
+    left: 0; right: 0;
+    text-align: center;
+    font-size: 13px;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="stars"></div>
+
+  <div id="hud">
+    <div class="pill">Pisteet: <span id="score">0</span></div>
+    <div class="pill">Aika: <span id="time">30</span>s</div>
+    <div class="pill">Paras: <span id="best">0</span></div>
+  </div>
+
+  <div id="title">
+    <h1>𝄞 Nuottiavainjahti</h1>
+    <p>Jahtaa nuottiavaimia hiirellä – nappaa niin monta kuin ehdit!</p>
+    <button id="startBtn">Aloita peli</button>
+  </div>
+
+  <div id="cursor"></div>
+  <div id="footer">terssi.com – siirrä hiirtä, kosketa nuottiavaimia</div>
+</div>
+
+<script>
+(() => {
+  const game     = document.getElementById('game');
+  const scoreEl  = document.getElementById('score');
+  const timeEl   = document.getElementById('time');
+  const bestEl   = document.getElementById('best');
+  const titleEl  = document.getElementById('title');
+  const startBtn = document.getElementById('startBtn');
+  const cursor   = document.getElementById('cursor');
+
+  const SYMBOLS = ['𝄞', '𝄢', '♪', '♫', '♬', '𝄐'];
+  let clefs = [];
+  let score = 0;
+  let timeLeft = 30;
+  let running = false;
+  let mouseX = window.innerWidth / 2;
+  let mouseY = window.innerHeight / 2;
+  let timerId = null;
+  let spawnId = null;
+  let best = parseInt(localStorage.getItem('terssi_best') || '0', 10);
+  bestEl.textContent = best;
+
+  // Web Audio for catch sound
+  let audioCtx = null;
+  function playTone(freq) {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.18, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + 0.3);
+    } catch (e) {}
+  }
+  // Pentatonic notes for pleasant tones
+  const NOTES = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+
+  document.addEventListener('mousemove', (e) => {
+    mouseX = e.clientX;
+    mouseY = e.clientY;
+    cursor.style.left = mouseX + 'px';
+    cursor.style.top  = mouseY + 'px';
+  });
+
+  function spawnClef() {
+    const el = document.createElement('div');
+    el.className = 'clef';
+    el.textContent = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+    const size = 40 + Math.random() * 40;
+    el.style.fontSize = size + 'px';
+
+    const x = Math.random() * (window.innerWidth - 80) + 40;
+    const y = Math.random() * (window.innerHeight - 200) + 100;
+    el.style.left = x + 'px';
+    el.style.top  = y + 'px';
+
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 1.5 + Math.random() * 2.5;
+    game.appendChild(el);
+
+    clefs.push({
+      el, x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size,
+      hue: Math.random() * 60 - 30
+    });
+    el.style.filter = `hue-rotate(${clefs[clefs.length-1].hue}deg)`;
+  }
+
+  function showPop(x, y, text) {
+    const p = document.createElement('div');
+    p.className = 'pop';
+    p.textContent = text;
+    p.style.left = x + 'px';
+    p.style.top  = y + 'px';
+    game.appendChild(p);
+    setTimeout(() => p.remove(), 700);
+  }
+
+  function update() {
+    if (!running) return;
+    for (let i = clefs.length - 1; i >= 0; i--) {
+      const c = clefs[i];
+      c.x += c.vx;
+      c.y += c.vy;
+
+      // Bounce off walls
+      if (c.x < 30) { c.x = 30; c.vx *= -1; }
+      if (c.x > window.innerWidth - 30)  { c.x = window.innerWidth - 30;  c.vx *= -1; }
+      if (c.y < 70) { c.y = 70; c.vy *= -1; }
+      if (c.y > window.innerHeight - 30) { c.y = window.innerHeight - 30; c.vy *= -1; }
+
+      // Flee from mouse a bit
+      const dx = c.x - mouseX;
+      const dy = c.y - mouseY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 140 && dist > 0.1) {
+        const flee = (140 - dist) / 140 * 0.5;
+        c.vx += (dx / dist) * flee;
+        c.vy += (dy / dist) * flee;
+      }
+      // Cap speed
+      const sp = Math.hypot(c.vx, c.vy);
+      const maxSp = 6;
+      if (sp > maxSp) { c.vx = c.vx / sp * maxSp; c.vy = c.vy / sp * maxSp; }
+
+      c.el.style.transform = `translate(-50%, -50%) rotate(${(c.x + c.y) * 0.3}deg)`;
+      c.el.style.left = c.x + 'px';
+      c.el.style.top  = c.y + 'px';
+
+      // Catch?
+      if (dist < c.size * 0.55) {
+        score++;
+        scoreEl.textContent = score;
+        showPop(c.x, c.y, '+1');
+        playTone(NOTES[Math.floor(Math.random() * NOTES.length)]);
+        c.el.remove();
+        clefs.splice(i, 1);
+      }
+    }
+    requestAnimationFrame(update);
+  }
+
+  function startGame() {
+    score = 0;
+    timeLeft = 30;
+    scoreEl.textContent = score;
+    timeEl.textContent = timeLeft;
+    titleEl.classList.add('hidden');
+    clefs.forEach(c => c.el.remove());
+    clefs = [];
+    running = true;
+
+    // Initial clefs
+    for (let i = 0; i < 5; i++) spawnClef();
+
+    // Spawn more over time
+    spawnId = setInterval(() => {
+      if (clefs.length < 12) spawnClef();
+    }, 1200);
+
+    // Countdown
+    timerId = setInterval(() => {
+      timeLeft--;
+      timeEl.textContent = timeLeft;
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+
+    requestAnimationFrame(update);
+  }
+
+  function endGame() {
+    running = false;
+    clearInterval(timerId);
+    clearInterval(spawnId);
+    if (score > best) {
+      best = score;
+      localStorage.setItem('terssi_best', best);
+      bestEl.textContent = best;
+    }
+    titleEl.querySelector('h1').textContent = `Aika loppui!`;
+    titleEl.querySelector('p').textContent = `Sait ${score} nuottiavainta. ${score > best - 1 && score === best ? 'Uusi ennätys!' : ''}`;
+    startBtn.textContent = 'Pelaa uudelleen';
+    titleEl.classList.remove('hidden');
+    setTimeout(() => {
+      clefs.forEach(c => c.el.remove());
+      clefs = [];
+    }, 400);
+  }
+
+  startBtn.addEventListener('click', () => {
+    titleEl.querySelector('h1').textContent = '𝄞 Nuottiavainjahti';
+    startGame();
+  });
+
+  // Idle floating clefs on title screen
+  function idleSpawn() {
+    if (!running && clefs.length < 4) spawnClef();
+    if (!running) {
+      for (const c of clefs) {
+        c.x += c.vx * 0.4;
+        c.y += c.vy * 0.4;
+        if (c.x < 30 || c.x > window.innerWidth - 30) c.vx *= -1;
+        if (c.y < 70 || c.y > window.innerHeight - 30) c.vy *= -1;
+        c.el.style.left = c.x + 'px';
+        c.el.style.top  = c.y + 'px';
+        c.el.style.transform = `translate(-50%, -50%) rotate(${(c.x + c.y) * 0.2}deg)`;
+      }
+      requestAnimationFrame(idleSpawn);
+    }
+  }
+  idleSpawn();
+})();
+</script>
+</body>
+</html>
