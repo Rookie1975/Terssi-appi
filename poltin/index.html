@@ -93,7 +93,7 @@
     <p class="lead">Poltinautomaatio tekee ratkaisunsa sekunneissa. Ehditkö sinä?</p>
     <ul class="rules">
       <li>Aikaa on 60 sekuntia. Jokaisessa kortissa on tilanne ja vastausvaihtoehdot.</li>
-      <li>Oikea vastaus antaa pisteen. Kolme oikein peräkkäin antaa lisäpisteen.</li>
+      <li>Oikea vastaus antaa pisteen ja sekunnin lisäaikaa. Kolme oikein peräkkäin antaa 5 sekuntia lisää.</li>
       <li>Väärä vastaus vie 3 sekuntia. Kello pysähtyy, kunnes olet lukenut selityksen.</li>
       <li>Vastaa hiirellä, sormella tai näppäimillä 1-4.</li>
     </ul>
@@ -175,7 +175,7 @@
     { t: 's', q: 'Laitetilan häkävaroitin hälyttää.', o: ['Poistun ja ohjaan muut ulos', 'Etsin vuotokohdan ensin', 'Säädän polttimen ilmamäärää'], c: 0, e: 'Poistu tilasta äläkä palaa sinne. Pysäytä poltin ja tuuleta vain, jos sen voi tehdä turvallisesti tilan ulkopuolelta.', l: 'Moduuli 7, Toiminta vaaratilanteessa' }
   ];
 
-  var GAME_TIME = 60, PENALTY = 3, STREAK_BONUS = 3, BEST_KEY = 'poltinturva-reaktio-paras';
+  var GAME_TIME = 60, PENALTY = 3, RIGHT_BONUS = 1, STREAK_BONUS = 3, STREAK_TIME = 5, BEST_KEY = 'poltinturva-reaktio-paras';
 
   var $ = function (id) { return document.getElementById(id); };
   var els = {
@@ -222,7 +222,7 @@
     els.score.textContent = state.score;
     els.time.textContent = sec;
     els.streak.textContent = state.streak;
-    var pct = Math.max(0, state.left / (GAME_TIME * 1000) * 100);
+    var pct = Math.min(100, Math.max(0, state.left / (GAME_TIME * 1000) * 100));
     els.bar.style.width = pct + '%';
     els.bar.classList.toggle('low', sec <= 10);
   }
@@ -266,9 +266,9 @@
       state.score++;
       state.streak++;
       var bonus = state.streak % STREAK_BONUS === 0;
-      if (bonus) state.score++;
+      state.left += (RIGHT_BONUS + (bonus ? STREAK_TIME : 0)) * 1000;
       els.fb.className = 'fb ok show';
-      els.fb.innerHTML = '<span class="stamp ok">OIKEIN' + (bonus ? ' · PUTKIBONUS +1' : '') + '</span>';
+      els.fb.innerHTML = '<span class="stamp ok">OIKEIN · +' + RIGHT_BONUS + ' S' + (bonus ? ' · PUTKIBONUS +' + STREAK_TIME + ' S' : '') + '</span>';
       updateHud();
       setTimeout(function () { if (state.left > 0) nextCard(); }, 650);
     } else {
