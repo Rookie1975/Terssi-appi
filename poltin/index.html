@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lukitus vai käynti? – Poltinturva</title>
+<meta name="description" content="Poltinturvan reaktiopeli: tunnista, mitä poltinautomaatio tekee ja mitä sinun kuuluu tehdä.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FAFAF9;
+    --ink: #1F2933;
+    --muted: #52606D;
+    --line: #D9DDE1;
+    --card: #FFFFFF;
+    --ok: #1D63C9;
+    --ok-soft: #E3EDFB;
+    --bad: #C2410C;
+    --bad-soft: #FBEAE2;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; text-transform: uppercase; letter-spacing: .06em; font-size: 13px; color: var(--muted); }
+  header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 18px; }
+  header strong { font-weight: 600; font-size: 18px; }
+  h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.1; font-weight: 600; margin: 8px 0 14px; }
+  p { margin-bottom: 12px; }
+  .lead { font-size: 19px; }
+  ul.rules { list-style: none; margin: 16px 0 22px; }
+  ul.rules li { padding: 8px 0 8px 28px; position: relative; border-top: 1px solid var(--line); }
+  ul.rules li::before { content: ''; position: absolute; left: 4px; top: 16px; width: 10px; height: 10px; border: 2px solid var(--ok); }
+  button { font-family: inherit; font-size: 17px; cursor: pointer; }
+  .primary { background: var(--ink); color: #fff; border: none; padding: 14px 30px; font-weight: 600; border-radius: 4px; }
+  .primary:hover { background: #000; }
+  .primary:focus-visible, .opt:focus-visible { outline: 3px solid var(--ok); outline-offset: 2px; }
+  .hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .hud div { background: var(--card); border: 1px solid var(--line); padding: 8px 12px; border-radius: 4px; }
+  .hud b { display: block; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--line); margin-bottom: 18px; border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--ok); transition: width .25s linear, background .2s; }
+  .bar i.low { background: var(--bad); }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--ink); padding: 18px 18px 20px; border-radius: 4px; }
+  .card .q { font-size: 21px; font-weight: 600; margin: 6px 0 16px; }
+  .opts { display: grid; gap: 10px; }
+  .opt { text-align: left; background: var(--bg); border: 2px solid var(--line); padding: 12px 14px; border-radius: 4px; color: var(--ink); display: flex; gap: 12px; align-items: baseline; }
+  .opt:hover:not(:disabled) { border-color: var(--ink); }
+  .opt .k { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--muted); min-width: 14px; }
+  .opt.right { border-color: var(--ok); background: var(--ok-soft); }
+  .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .opt:disabled { cursor: default; }
+  .fb { margin-top: 14px; padding: 12px 14px; border-radius: 4px; display: none; }
+  .fb.show { display: block; }
+  .fb.ok { background: var(--ok-soft); border: 1px solid var(--ok); }
+  .fb.bad { background: var(--bad-soft); border: 1px solid var(--bad); }
+  .fb .src { display: block; margin-top: 6px; }
+  .fb .primary { margin-top: 10px; padding: 10px 22px; }
+  .stamp { display: inline-block; border: 2px solid currentColor; padding: 2px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; letter-spacing: .08em; }
+  .stamp.ok { color: var(--ok); }
+  .stamp.bad { color: var(--bad); }
+  .result { font-size: 64px; font-weight: 600; line-height: 1; margin: 6px 0; font-variant-numeric: tabular-nums; }
+  .missed { margin: 18px 0; }
+  .missed div { border-top: 1px solid var(--line); padding: 10px 0; }
+  .missed b { display: block; }
+  .missed small { color: var(--muted); }
+  footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  .hidden { display: none !important; }
+  @media (max-width: 480px) {
+    .card .q { font-size: 19px; }
+    .hud b { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <strong>Poltinturva</strong>
+    <span class="mono">Harjoituspeli · versio 0.1</span>
+  </header>
+
+  <section id="start">
+    <span class="mono">Reaktiopeli</span>
+    <h1>Lukitus vai käynti?</h1>
+    <p class="lead">Poltinautomaatio tekee ratkaisunsa sekunneissa. Ehditkö sinä?</p>
+    <ul class="rules">
+      <li>Aikaa on 60 sekuntia. Jokaisessa kortissa on tilanne ja vastausvaihtoehdot.</li>
+      <li>Oikea vastaus antaa pisteen. Kolme oikein peräkkäin antaa lisäpisteen.</li>
+      <li>Väärä vastaus vie 3 sekuntia. Kello pysähtyy, kunnes olet lukenut selityksen.</li>
+      <li>Vastaa hiirellä, sormella tai näppäimillä 1-4.</li>
+    </ul>
+    <button class="primary" id="startBtn">Aloita peli</button>
+    <p class="mono" style="margin-top:14px">Paras tuloksesi: <span id="bestStart">0</span></p>
+  </section>
+
+  <section id="game" class="hidden">
+    <div class="hud">
+      <div><span class="mono">Pisteet</span><b id="score">0</b></div>
+      <div><span class="mono">Aika</span><b id="time">60</b></div>
+      <div><span class="mono">Putki</span><b id="streak">0</b></div>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="card">
+      <span class="mono" id="kind"></span>
+      <div class="q" id="q"></div>
+      <div class="opts" id="opts"></div>
+      <div class="fb" id="fb"></div>
+    </div>
+  </section>
+
+  <section id="end" class="hidden">
+    <span class="mono">Aika loppui</span>
+    <div class="result" id="final">0</div>
+    <p id="endMsg"></p>
+    <div class="missed" id="missed"></div>
+    <button class="primary" id="againBtn">Pelaa uudelleen</button>
+  </section>
+
+  <footer>
+    Kortit perustuvat Poltinturvan PT1-kurssin moduuleihin. Peli on opetusväline. Laitteella noudatetaan aina valmistajan ohjeita.
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // a = automatiikka, s = sinä. c = oikean vaihtoehdon indeksi. l = lähde.
+  var CARDS = [
+    { t: 'a', q: 'Liekinilmaisin antaa liekkisignaalin ennen käynnistystä.', o: ['Käynnistys estyy', 'Esituuletus pitenee', 'Poltin käynnistyy normaalisti'], c: 0, e: 'Syynä voi olla viallinen ilmaisin, oikosulku tai liekki, jota ei saisi olla, esimerkiksi vuotavan venttiilin takia. Kaikissa tapauksissa käynnistys estetään.', l: 'Moduuli 3, Vieraan valon tarkistus' },
+    { t: 'a', q: 'Pikasulkuventtiilit avautuvat, mutta liekki ei synny turva-ajan aikana.', o: ['Lukitus', 'Sytytys jatkuu, kunnes liekki syntyy', 'Teho nostetaan'], c: 0, e: 'Automatiikka sulkee venttiilit ja menee lukitukseen. Uusi käynnistys on mahdollinen vasta kuittauksen jälkeen. Osa ohjausyksiköistä tekee ensin rajatun määrän uusia yrityksiä.', l: 'Moduuli 3, Ohjelmavaiheet' },
+    { t: 'a', q: 'Liekki sammuu kaasupolttimen käydessä. Kuinka nopeasti kaasun syöttö katkaistaan?', o: ['Enintään 1 sekunnissa', 'Turva-ajan lopussa, 3-5 sekunnissa', 'Seuraavassa pysäytyksessä'], c: 0, e: 'Liekin sammumisen vasteaika on kaasupolttimissa enintään 1 s (EN 676). Se on eri aika kuin käynnistyksen turva-aika.', l: 'Moduuli 3, Turva-aika ja vasteaika' },
+    { t: 'a', q: 'Ilmanpainekytkin näyttää käyntitilaa, vaikka puhallin ei ole vielä käynnistynyt.', o: ['Käynnistys estyy', 'Esituuletus voidaan ohittaa', 'Poltin käynnistyy pienellä teholla'], c: 0, e: 'Lepoasennon tarkistus paljastaa esimerkiksi jumiin jääneen tai siltaamalla ohitetun kytkimen.', l: 'Moduuli 3, Palamisilman valvonta' },
+    { t: 'a', q: 'Ilmapelti ei ole tuuletusasennossa, vaikka puhallin käy.', o: ['Esituuletusaika ei ala', 'Esituuletus alkaa ja pelti avataan sytytyksessä', 'Sytytys alkaa heti'], c: 0, e: 'Esituuletusaika alkaa vasta, kun ilmapelti on tuuletusasennossa.', l: 'Moduuli 3, Ohjelmavaiheet' },
+    { t: 'a', q: 'Ilmanpainekytkin laukeaa kesken esituuletuksen.', o: ['Käynnistys keskeytyy', 'Esituuletus jatkuu loppuun', 'Sytytys alkaa etuajassa'], c: 0, e: 'Palamisilman valvonnan pitää olla hyväksytyssä tilassa koko esituuletuksen ajan.', l: 'Moduuli 3, Ohjelmavaiheet' },
+    { t: 'a', q: 'Kaasun paine laskee käynnin aikana alle minimipainekytkimen asetuksen.', o: ['Poltin pysähtyy', 'Poltin jatkaa pienemmällä teholla', 'Automatiikka avaa venttiilit enemmän'], c: 0, e: 'Liian matala paine voi johtaa epävakaaseen liekkiin ja liekin irtoamiseen, joten minimipainekytkin pysäyttää polttimen.', l: 'Moduuli 3, Kaasun venttiiliketju' },
+    { t: 'a', q: 'Tiiviysvalvonta havaitsee vuodon pikasulkuventtiilien testissä.', o: ['Käynnistys estyy', 'Poltin käynnistyy ja ilmoittaa viasta', 'Testi toistetaan, kunnes se menee läpi'], c: 0, e: 'Tiiviysvalvonta estää käynnistyksen, jos vuoto ylittää havaintorajan tai testi epäonnistuu muuten.', l: 'Moduuli 3, Kaasun venttiiliketju' },
+    { t: 'a', q: 'Kattilan ylilämpösuoja laukeaa.', o: ['Pysäytys ja lukitus', 'Teho laskee pienimmälle', 'Jälkituuletus ja uusi käynnistys'], c: 0, e: 'Ylilämpösuoja pysäyttää polttimen ja lukitsee sen, jos lämpötila nousee liian korkeaksi.', l: 'Moduuli 3, Kattilan turvalaitteet' },
+    { t: 'a', q: 'Savukaasureitin sulkupelti on kiinni, ja lämmöntarve alkaa.', o: ['Poltin ei käynnisty', 'Poltin käynnistyy, pelti aukeaa paineesta', 'Poltin käy pienellä teholla'], c: 0, e: 'Sulkupellin auki-asentoa valvotaan. Poltin ei saa käynnistyä pellin ollessa kiinni.', l: 'Moduuli 3, Kattilan turvalaitteet' },
+    { t: 'a', q: 'Hätäseis painetaan polttimen käydessä.', o: ['Poltin pysähtyy', 'Teho laskee', 'Poltin pysähtyy vasta jälkituuletuksen jälkeen'], c: 0, e: 'Hätäseis kuuluu turvaketjuun. Odotettu vaste on pysäytys.', l: 'Moduuli 3, Tarkistuslista' },
+    { t: 'a', q: 'Jaksottaiseen käyttöön tarkoitettu poltin on käynyt yhtäjaksoisesti 24 tuntia.', o: ['Se pysäytetään hallitusti', 'Se saa käydä niin kauan kuin lämpöä tarvitaan', 'Se siirtyy itsestään jatkuvaan käyttöön'], c: 0, e: 'Automatiikka tarkistaa liekinvalvonnan käynnistyksen yhteydessä. Siksi poltin pysäytetään vähintään kerran 24 tunnissa tai valmistajan lyhyemmän ajan kuluessa.', l: 'Moduuli 3, Jatkuva ja jaksottainen käyttö' },
+    { t: 'a', q: 'Mitä esituuletus tekee ennen sytytystä?', o: ['Poistaa palavat kaasut ja polttoainehöyryt', 'Lämmittää tulipesän', 'Testaa sytytyselektrodit'], c: 0, e: 'Esituuletus poistaa tulipesästä ja savukaasukanavista palavat kaasut ja polttoainehöyryt, yleensä täydellä ilmamäärällä.', l: 'Moduuli 3, Ohjelmavaiheet' },
+    { t: 'a', q: 'Miksi kaasulinjassa on kaksi pikasulkuventtiiliä sarjassa?', o: ['Yhden vuoto tai juuttuminen ei yksin päästä kaasua tulipesään', 'Kaasumäärää voi säätää kahdessa portaassa', 'Toinen on varalla, jos ensimmäinen hajoaa'], c: 0, e: 'Kaksi toisistaan riippumatta sulkeutuvaa venttiiliä katkaisee kaasun, vaikka toinen vuotaisi tai jäisi jumiin.', l: 'Moduuli 3, Kaasun venttiiliketju' },
+    { t: 'a', q: 'Kuinka pitkä kaasupolttimen käynnistyksen turva-aika on enintään?', o: ['3 tai 5 sekuntia sytytysjärjestelystä riippuen', '10 sekuntia', '30 sekuntia'], c: 0, e: 'Kaasupolttimissa turva-aika on enintään 3 s tai 5 s (EN 676). Arvo tarkistetaan aina laitteen dokumentaatiosta.', l: 'Moduuli 3, Turva-aika ja vasteaika' },
+
+    { t: 's', q: 'Poltin on lukituksessa. Mitä teet ensimmäiseksi?', o: ['Kirjaan vikakoodin', 'Kuittaan heti', 'Käynnistän käsiohjauksella'], c: 0, e: 'Vikailmoitus tai vikakoodi kirjataan ennen kuittausta. Sen jälkeen selvitetään syy.', l: 'Moduuli 3, Toiminta lukitustilanteessa' },
+    { t: 's', q: 'Poltin lukittuu kolmannen kerran peräkkäin.', o: ['Kutsun huollon', 'Kuittaan vielä kerran', 'Odotan tunnin ja kuittaan'], c: 0, e: 'Peräkkäisiä kuittauksia tehdään enintään kaksi, ja jos laitteen ohje sallii vähemmän, noudatetaan sitä.', l: 'Moduuli 3, Toiminta lukitustilanteessa' },
+    { t: 's', q: 'Lukituksen syy jää epäselväksi.', o: ['Estän uudelleenkäynnistyksen ja annan vian huollolle', 'Kuittaan ja seuraan käyntiä', 'Vaihdan liekinilmaisimen varmuuden vuoksi'], c: 0, e: 'Jos vian syy tai laitteiston turvallinen tila jää epäselväksi, uudelleenkäynnistys estetään.', l: 'Moduuli 3, Toiminta lukitustilanteessa' },
+    { t: 's', q: 'Mitä kuittaus tarkoittaa?', o: ['Se on päätös, josta tekijä vastaa', 'Se poistaa vian', 'Se todistaa, että vika on poistunut'], c: 0, e: 'Kuittaus ei poista vikaa eikä osoita, että vika olisi poistunut.', l: 'Moduuli 3, Turvasammutus ja lukitus' },
+    { t: 's', q: 'Likainen liekinilmaisin aiheuttaa toistuvia turhia lukituksia.', o: ['Tarkistan ja puhdistan ilmaisimen ja sen asennon', 'Ohitan ilmaisimen huoltoon asti', 'Pidennän turva-aikaa'], c: 0, e: 'Turhat lukitukset houkuttelevat ohituksiin. Syy korjataan, turvalaitetta ei ohiteta.', l: 'Moduuli 3, Tyypilliset virheet' },
+    { t: 's', q: 'Ilmanpainekytkin laukeaa usein. Saako asetusta laskea, jotta poltin toimisi?', o: ['Ei. Syy selvitetään.', 'Kyllä, kunhan muutos kirjataan', 'Kyllä, jos poltin käy muuten hyvin'], c: 0, e: '"Toimivaksi" muutettu kytkin ei enää suojaa sitä tilannetta, jota varten se on.', l: 'Moduuli 3, Tyypilliset virheet' },
+    { t: 's', q: 'Turvatoimintoa testataan. Riittääkö asetusarvon tarkistus?', o: ['Ei. Aiheutetaan tilanne, jossa toiminnon pitää laueta.', 'Kyllä, jos asetus on ennallaan', 'Kyllä, jos laite on uusi'], c: 0, e: 'Jokainen turvatoiminto testataan aiheuttamalla tilanne, jossa sen pitää laueta, ja vaste kirjataan.', l: 'Moduuli 6, Turvatoimintojen testaus' },
+    { t: 's', q: 'Missä vaiheessa huoltokäyntiä turvatoiminnot testataan?', o: ['Kun poltin on koottu, tiiveyskoe tehty ja palaminen säädetty', 'Heti huollon alussa', 'Ennen tiiveyskoetta'], c: 0, e: 'Testit tehdään vasta, kun poltin on koottu, tiiveyskoe on tehty ja palaminen on säädetty.', l: 'Moduuli 6, Turvatoimintojen testaus' },
+    { t: 's', q: 'Testasit palamisilman valvonnan nostamalla ilmanpainekytkimen asetusta. Mitä seuraavaksi?', o: ['Palautan asetuksen heti ja tarkistan sen', 'Jätän asetuksen ylemmäs varmuuden vuoksi', 'Palautan sen seuraavalla käynnillä'], c: 0, e: 'Testiä varten tehdyt muutokset palautetaan heti, ja asetusarvo tarkistetaan.', l: 'Moduuli 6, Turvatoimintojen testaus' },
+    { t: 's', q: 'Testi olisi helpompi tehdä siltaamalla turvaketju hetkeksi.', o: ['En siltaa', 'Siltaan, jos poistan sillan heti', 'Siltaan, jos asiakas hyväksyy'], c: 0, e: 'Turvaketjua ei siltata eikä ohiteta testiä varten.', l: 'Moduuli 6, Turvatoimintojen testaus' },
+    { t: 's', q: 'Turvatoiminto ei laukea testissä.', o: ['Poltinta ei jätetä käyntiin, vika selvitetään', 'Kirjaan havainnon ja jatkan', 'Testaan uudelleen ensi vuonna'], c: 0, e: 'Viallinen osa vaihdetaan, ja testi toistetaan ennen kuin poltin otetaan käyttöön.', l: 'Moduuli 6, Turvatoimintojen testaus' },
+    { t: 's', q: 'Miten testaat käynnistyksen ilman liekkiä optisella liekinilmaisimella?', o: ['Peitän ilmaisimen ja käynnistän', 'Irrotan sytytysmuuntajan käynnin aikana', 'Valaisen ilmaisinta ennen käynnistystä'], c: 0, e: 'Polttoaine suljetaan tai optinen ilmaisin peitetään. Odotettu vaste on lukitus turva-ajan lopussa.', l: 'Moduuli 4, Turvatoimintojen todentaminen' },
+    { t: 's', q: 'Miten testaat kaasun minimipainekytkimen?', o: ['Suljen käsiventtiilin käynnin aikana', 'Nostan kytkimen asetuksen ennen käynnistystä', 'Irrotan kytkimen johdot'], c: 0, e: 'Käsiventtiili suljetaan käynnin aikana. Odotettu vaste on pysäytys.', l: 'Moduuli 4, Turvatoimintojen todentaminen' },
+    { t: 's', q: 'Vieraan valon testi optisella liekinilmaisimella. Mitä teet?', o: ['Valaisen ilmaisinta ennen käynnistystä', 'Peitän ilmaisimen käynnin aikana', 'Suljen kaasun ennen käynnistystä'], c: 0, e: 'Optinen ilmaisin valaistaan ennen käynnistystä. Odotettu vaste on, että käynnistys estyy.', l: 'Moduuli 4, Turvatoimintojen todentaminen' },
+    { t: 's', q: 'Varaosaksi tarjotaan tyyppihyväksyttyä painekytkintä, jota polttimen valmistaja ei ole hyväksynyt tähän polttimeen.', o: ['En asenna sitä', 'Asennan, koska se on tyyppihyväksytty', 'Asennan ja testaan'], c: 0, e: 'Varaosan pitää olla valmistajan hyväksymä juuri tähän polttimeen ja kokoonpanoon. Pelkkä tyyppihyväksyntä ei riitä.', l: 'Moduuli 3, Kaasun venttiiliketju' },
+    { t: 's', q: 'Poltin nokeaa. Saako sen jättää käyntiin?', o: ['Ei, ennen kuin syy on korjattu ja palaminen mitattu', 'Kyllä, jos häkävaroitin ei hälytä', 'Kyllä, seuraavaan huoltoon asti'], c: 0, e: 'Noki on varoitusmerkki: nokeava poltin tuottaa myös häkää, ja noki tukkii savukaasureitin.', l: 'Moduuli 1, Epätäydellinen palaminen ja häkä' },
+    { t: 's', q: 'Tulipesässä on tapahtunut myöhäinen syttyminen, mutta kattila näyttää ehjältä.', o: ['Poltinta ei käynnistetä ennen tarkastusta', 'Kuittaan ja seuraan käyntiä', 'Käynnistän pienellä teholla'], c: 0, e: 'Kattilan, savukanavien, räjähdysluukkujen ja polttimen kunto tarkastetaan ennen uudelleenkäynnistystä, vaikka ne näyttäisivät ehjiltä.', l: 'Moduuli 7, Tulipesäräjähdys' }
+  ];
+
+  var GAME_TIME = 60, PENALTY = 3, STREAK_BONUS = 3, BEST_KEY = 'poltinturva-reaktio-paras';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    start: $('start'), game: $('game'), end: $('end'),
+    score: $('score'), time: $('time'), streak: $('streak'), bar: $('bar'),
+    kind: $('kind'), q: $('q'), opts: $('opts'), fb: $('fb'),
+    final: $('final'), endMsg: $('endMsg'), missed: $('missed'),
+    bestStart: $('bestStart')
+  };
+
+  function readBest() { try { return parseInt(localStorage.getItem(BEST_KEY), 10) || 0; } catch (e) { return 0; } }
+  function writeBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
+
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  var state = null, tick = null;
+
+  function show(section) {
+    ['start', 'game', 'end'].forEach(function (s) { els[s].classList.toggle('hidden', s !== section); });
+  }
+
+  function startGame() {
+    state = { score: 0, streak: 0, left: GAME_TIME * 1000, deck: shuffle(CARDS.slice()), idx: -1, paused: false, missed: [], last: performance.now(), answers: 0 };
+    show('game');
+    updateHud();
+    nextCard();
+    clearInterval(tick);
+    tick = setInterval(loop, 100);
+  }
+
+  function loop() {
+    var now = performance.now();
+    if (!state.paused) state.left -= now - state.last;
+    state.last = now;
+    if (state.left <= 0) { state.left = 0; updateHud(); endGame(); return; }
+    updateHud();
+  }
+
+  function updateHud() {
+    var sec = Math.ceil(state.left / 1000);
+    els.score.textContent = state.score;
+    els.time.textContent = sec;
+    els.streak.textContent = state.streak;
+    var pct = Math.max(0, state.left / (GAME_TIME * 1000) * 100);
+    els.bar.style.width = pct + '%';
+    els.bar.classList.toggle('low', sec <= 10);
+  }
+
+  function nextCard() {
+    state.idx++;
+    if (state.idx >= state.deck.length) { state.deck = shuffle(CARDS.slice()); state.idx = 0; }
+    var card = state.deck[state.idx];
+    var order = shuffle(card.o.map(function (_, i) { return i; }));
+    state.current = { card: card, order: order, done: false };
+    els.kind.textContent = card.t === 'a' ? 'Mitä automatiikka tekee?' : 'Mitä teet?';
+    els.q.textContent = card.q;
+    els.opts.innerHTML = '';
+    order.forEach(function (oi, pos) {
+      var b = document.createElement('button');
+      b.className = 'opt';
+      b.type = 'button';
+      b.innerHTML = '<span class="k">' + (pos + 1) + '</span><span></span>';
+      b.lastChild.textContent = card.o[oi];
+      b.addEventListener('click', function () { answer(pos); });
+      els.opts.appendChild(b);
+    });
+    els.fb.className = 'fb';
+    els.fb.innerHTML = '';
+  }
+
+  function answer(pos) {
+    var cur = state.current;
+    if (!cur || cur.done || state.left <= 0) return;
+    cur.done = true;
+    state.answers++;
+    var card = cur.card;
+    var picked = cur.order[pos];
+    var ok = picked === card.c;
+    var buttons = els.opts.children;
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].disabled = true;
+      if (cur.order[i] === card.c) buttons[i].classList.add('right');
+    }
+    if (ok) {
+      state.score++;
+      state.streak++;
+      var bonus = state.streak % STREAK_BONUS === 0;
+      if (bonus) state.score++;
+      els.fb.className = 'fb ok show';
+      els.fb.innerHTML = '<span class="stamp ok">OIKEIN' + (bonus ? ' · PUTKIBONUS +1' : '') + '</span>';
+      updateHud();
+      setTimeout(function () { if (state.left > 0) nextCard(); }, 650);
+    } else {
+      buttons[pos].classList.add('wrong');
+      state.streak = 0;
+      state.left = Math.max(0, state.left - PENALTY * 1000);
+      state.paused = true;
+      state.missed.push(card);
+      els.fb.className = 'fb bad show';
+      els.fb.innerHTML = '<span class="stamp bad">VÄÄRIN · -' + PENALTY + ' S</span><p style="margin:8px 0 0"></p><span class="mono src"></span><button class="primary" type="button">Jatka</button>';
+      els.fb.querySelector('p').textContent = card.e;
+      els.fb.querySelector('.src').textContent = 'Lähde: PT1 ' + card.l;
+      var cont = els.fb.querySelector('button');
+      cont.addEventListener('click', resume);
+      cont.focus();
+      updateHud();
+      if (state.left <= 0) { state.paused = false; }
+    }
+  }
+
+  function resume() {
+    if (!state.paused) return;
+    state.paused = false;
+    state.last = performance.now();
+    if (state.left <= 0) { endGame(); return; }
+    nextCard();
+  }
+
+  function endGame() {
+    clearInterval(tick);
+    state.current = null;
+    var best = readBest();
+    var isBest = state.score > best;
+    if (isBest) { writeBest(state.score); best = state.score; }
+    els.final.textContent = state.score;
+    var msg = 'Vastasit ' + state.answers + ' korttiin. ';
+    msg += isBest ? 'Uusi paras tulos!' : 'Paras tuloksesi on ' + best + '.';
+    els.endMsg.textContent = msg;
+    els.missed.innerHTML = '';
+    if (state.missed.length) {
+      var h = document.createElement('span');
+      h.className = 'mono';
+      h.textContent = 'Kertaa nämä';
+      els.missed.appendChild(h);
+      state.missed.forEach(function (c) {
+        var d = document.createElement('div');
+        var b = document.createElement('b'); b.textContent = c.q;
+        var p = document.createElement('span'); p.textContent = 'Oikein: ' + c.o[c.c] + '. ' + c.e;
+        var s = document.createElement('small'); s.textContent = ' (' + c.l + ')';
+        d.appendChild(b); d.appendChild(p); d.appendChild(s);
+        els.missed.appendChild(d);
+      });
+    }
+    show('end');
+    $('againBtn').focus();
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    if (!state || els.game.classList.contains('hidden')) return;
+    if (state.paused && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); resume(); return; }
+    var n = parseInt(ev.key, 10);
+    if (n >= 1 && n <= 4 && state.current && !state.current.done && n <= state.current.order.length) answer(n - 1);
+  });
+
+  $('startBtn').addEventListener('click', startGame);
+  $('againBtn').addEventListener('click', startGame);
+  els.bestStart.textContent = readBest();
+
+  window.__POLTIN_CARDS = CARDS;
+})();
+</script>
+</body>
+</html>
